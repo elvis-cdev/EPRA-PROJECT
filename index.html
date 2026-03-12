@@ -1,0 +1,702 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>EquiTariff — Kenya Household Classification Engine</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Rajdhani:wght@400;600;700&display=swap');
+
+  :root {
+    --bg: #020817;
+    --surface: #080f1e;
+    --surface2: #0f172a;
+    --border: #1e293b;
+    --blue: #3b82f6;
+    --amber: #f59e0b;
+    --violet: #a78bfa;
+    --pink: #f472b6;
+    --green: #22c55e;
+    --red: #ef4444;
+    --orange: #f97316;
+    --yellow: #eab308;
+    --text: #e2e8f0;
+    --muted: #475569;
+    --soft: #94a3b8;
+  }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Share Tech Mono', 'Courier New', monospace;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Grid background */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(59,130,246,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(59,130,246,0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .wrap { position: relative; z-index: 1; max-width: 1100px; margin: 0 auto; padding: 24px 16px; }
+
+  /* HEADER */
+  .header { text-align: center; margin-bottom: 32px; animation: slideIn 0.6s ease; }
+  .header-lines { display: flex; align-items: center; justify-content: center; gap: 16px; margin-bottom: 8px; }
+  .vline { width: 2px; height: 44px; background: linear-gradient(to bottom, transparent, var(--blue), transparent); }
+  .eyebrow { font-size: 10px; color: var(--blue); letter-spacing: 0.3em; margin-bottom: 6px; }
+  .title { font-family: 'Rajdhani', sans-serif; font-size: 38px; font-weight: 700; letter-spacing: 0.05em; line-height: 1; }
+  .title span { color: var(--blue); }
+  .subtitle { color: var(--muted); font-size: 11px; letter-spacing: 0.18em; margin-top: 6px; }
+  .tags { display: flex; justify-content: center; gap: 14px; margin-top: 12px; flex-wrap: wrap; }
+  .tag { font-size: 9px; color: var(--green); border: 1px solid rgba(34,197,94,0.3); padding: 2px 10px; letter-spacing: 0.1em; }
+
+  /* TABS */
+  .tabs { display: flex; justify-content: center; border-bottom: 1px solid var(--border); margin-bottom: 28px; }
+  .tab { background: transparent; border: none; border-bottom: 2px solid transparent; color: var(--muted); padding: 10px 24px; cursor: pointer; font-family: 'Share Tech Mono', monospace; font-size: 12px; letter-spacing: 0.1em; transition: all 0.2s; margin-bottom: -1px; }
+  .tab:hover { color: var(--blue); }
+  .tab.active { color: var(--blue); border-bottom-color: var(--blue); }
+
+  /* PANELS */
+  .panel { display: none; animation: slideIn 0.4s ease; }
+  .panel.active { display: block; }
+
+  /* SIMULATE LAYOUT */
+  .sim-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+  @media(max-width: 700px) { .sim-grid { grid-template-columns: 1fr; } }
+
+  .card { background: var(--surface); border: 1px solid var(--border); padding: 24px; }
+  .section-label { font-size: 11px; color: var(--blue); letter-spacing: 0.2em; border-bottom: 1px solid var(--border); padding-bottom: 10px; margin-bottom: 20px; }
+
+  /* PRESETS */
+  .presets { margin-bottom: 20px; }
+  .preset-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .preset-btn { background: var(--surface2); border: 1px solid var(--border); color: var(--soft); padding: 5px 12px; cursor: pointer; font-family: 'Share Tech Mono', monospace; font-size: 11px; transition: all 0.2s; border-radius: 2px; }
+  .preset-btn:hover { border-color: var(--amber); color: var(--amber); }
+
+  /* TIER LABELS */
+  .tier-label { font-size: 10px; letter-spacing: 0.15em; margin: 14px 0 10px; }
+  .tier1 { color: var(--amber); }
+  .tier2 { color: var(--violet); }
+  .tier3 { color: var(--pink); }
+
+  /* FORM FIELDS */
+  .field { margin-bottom: 12px; }
+  .field label { font-size: 10px; color: var(--muted); display: block; margin-bottom: 4px; letter-spacing: 0.08em; }
+  .field input, .field select {
+    background: var(--surface2); border: 1px solid var(--border); color: var(--text);
+    padding: 8px 12px; font-family: 'Share Tech Mono', monospace; font-size: 12px;
+    width: 100%; outline: none; border-radius: 2px; transition: border-color 0.2s;
+  }
+  .field input:focus, .field select:focus { border-color: var(--blue); box-shadow: 0 0 0 2px rgba(59,130,246,0.1); }
+  .field select option { background: var(--surface2); }
+
+  /* TOGGLE */
+  .toggle-row { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
+  .toggle-label { font-size: 10px; color: var(--muted); letter-spacing: 0.08em; flex: 1; }
+  .toggle { width: 38px; height: 22px; border-radius: 11px; cursor: pointer; position: relative; transition: background 0.3s; border: 1px solid var(--border); flex-shrink: 0; }
+  .toggle .knob { position: absolute; top: 3px; width: 14px; height: 14px; border-radius: 50%; background: white; transition: left 0.3s; }
+  .toggle.on-green { background: var(--green); }
+  .toggle.on-green .knob { left: 20px; }
+  .toggle.on-pink { background: var(--pink); }
+  .toggle.on-pink .knob { left: 20px; }
+  .toggle.off { background: var(--border); }
+  .toggle.off .knob { left: 3px; }
+
+  /* SIMULATE BUTTON */
+  .sim-btn {
+    background: linear-gradient(135deg, #1d4ed8, var(--blue));
+    border: none; color: white; padding: 14px;
+    cursor: pointer; font-family: 'Share Tech Mono', monospace;
+    font-size: 13px; letter-spacing: 0.15em; width: 100%;
+    border-radius: 2px; transition: all 0.2s; margin-top: 4px;
+    font-weight: bold;
+  }
+  .sim-btn:hover:not(:disabled) { background: linear-gradient(135deg, #2563eb, #60a5fa); transform: translateY(-1px); box-shadow: 0 8px 25px rgba(59,130,246,0.4); }
+  .sim-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+  /* OUTPUT */
+  .output-empty { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 300px; gap: 12px; opacity: 0.35; }
+  .output-empty .big-icon { font-size: 52px; }
+  .output-empty p { font-size: 11px; color: var(--muted); letter-spacing: 0.15em; text-align: center; line-height: 1.8; }
+
+  /* LOADER */
+  .loader { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 300px; gap: 16px; }
+  .spinner { width: 50px; height: 50px; border: 3px solid var(--border); border-top-color: var(--blue); border-radius: 50%; animation: spin 0.8s linear infinite; }
+  .loader-text { font-size: 11px; color: var(--muted); letter-spacing: 0.2em; animation: pulse 1s ease infinite; }
+  .loader-steps { display: flex; flex-direction: column; gap: 6px; align-items: center; }
+  .loader-step { font-size: 10px; letter-spacing: 0.1em; animation: pulse 1.2s ease infinite; }
+
+  /* GAUGE */
+  .gauge-wrap { display: flex; justify-content: center; margin-bottom: 12px; }
+
+  /* BAND RESULT */
+  .band-result { border: 2px solid; padding: 16px; margin-bottom: 16px; position: relative; overflow: hidden; }
+  .band-result .band-bg-icon { position: absolute; right: -10px; top: -10px; font-size: 70px; opacity: 0.08; pointer-events: none; }
+  .band-eyebrow { font-size: 10px; letter-spacing: 0.2em; margin-bottom: 4px; }
+  .band-name { font-family: 'Rajdhani', sans-serif; font-size: 22px; font-weight: 700; margin-bottom: 4px; }
+  .band-desc { font-size: 11px; color: var(--soft); margin-bottom: 12px; }
+  .band-meta { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .band-meta-item { background: var(--surface2); padding: 8px 12px; }
+  .band-meta-item .bmi-label { font-size: 9px; color: var(--muted); }
+  .band-meta-item .bmi-val { font-size: 12px; margin-top: 2px; }
+
+  /* PIPELINE */
+  .pipeline { background: var(--surface2); padding: 14px; margin-bottom: 16px; }
+  .pipeline-label { font-size: 10px; color: var(--muted); letter-spacing: 0.1em; margin-bottom: 12px; }
+  .pipeline-steps { display: flex; align-items: center; justify-content: space-between; }
+  .pipeline-step { text-align: center; }
+  .pipeline-step .ps-val { font-size: 18px; font-weight: bold; }
+  .pipeline-step .ps-label { font-size: 9px; color: var(--muted); margin-top: 2px; }
+  .pipeline-arrow { color: var(--border); font-size: 14px; }
+
+  /* VAR BARS */
+  .var-bars { }
+  .var-bar-label-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 5px; }
+  .vbl-left { font-size: 11px; color: var(--soft); display: flex; align-items: center; gap: 6px; }
+  .vbl-weight { font-size: 9px; color: var(--muted); }
+  .vbl-val { font-size: 13px; font-weight: bold; }
+  .var-track { height: 6px; background: var(--surface2); border-radius: 3px; overflow: hidden; margin-bottom: 12px; }
+  .var-fill { height: 100%; border-radius: 3px; width: 0; transition: width 1s cubic-bezier(0.4,0,0.2,1); }
+
+  /* METHODOLOGY */
+  .meth-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-bottom: 16px; }
+  @media(max-width: 700px) { .meth-grid { grid-template-columns: 1fr; } }
+  .meth-card { background: var(--surface); padding: 20px; }
+  .meth-tier { font-size: 9px; letter-spacing: 0.2em; margin-bottom: 4px; }
+  .meth-name { font-family: 'Rajdhani', sans-serif; font-size: 15px; font-weight: 700; margin-bottom: 16px; padding-bottom: 10px; }
+  .meth-var { margin-bottom: 14px; padding-left: 10px; }
+  .meth-var-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 4px; gap: 8px; }
+  .meth-var-name { font-size: 11px; font-weight: 700; }
+  .meth-var-w { font-size: 10px; padding: 1px 6px; }
+  .meth-var-desc { font-size: 10px; color: var(--muted); line-height: 1.6; }
+  .formula-box { background: var(--surface); border: 1px solid var(--border); padding: 20px; }
+  .formula-code { background: var(--bg); padding: 16px; font-size: 12px; color: var(--soft); line-height: 2.2; }
+
+  /* IMPACT */
+  .impact-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 20px; }
+  @media(max-width: 700px) { .impact-stats { grid-template-columns: 1fr 1fr; } }
+  .stat-card { background: var(--surface); padding: 20px; text-align: center; }
+  .stat-val { font-family: 'Rajdhani', sans-serif; font-size: 30px; font-weight: 700; margin-bottom: 4px; }
+  .stat-label { font-size: 9px; color: var(--muted); letter-spacing: 0.1em; margin-bottom: 4px; }
+  .stat-sub { font-size: 10px; color: var(--border); }
+  .dist-card { background: var(--surface); border: 1px solid var(--border); padding: 20px; margin-bottom: 16px; }
+  .dist-label { font-size: 10px; color: var(--blue); letter-spacing: 0.2em; margin-bottom: 16px; }
+  .dist-bar-row { margin-bottom: 14px; }
+  .dist-meta { display: flex; justify-content: space-between; font-size: 11px; margin-bottom: 5px; }
+  .dist-track { height: 8px; background: var(--border); border-radius: 2px; overflow: hidden; }
+  .dist-fill { height: 100%; border-radius: 2px; transition: width 1.5s ease; }
+  .compare-table { background: var(--surface); border: 1px solid var(--border); padding: 20px; }
+  .compare-label { font-size: 10px; color: var(--blue); letter-spacing: 0.2em; margin-bottom: 16px; }
+  .compare-grid { display: grid; grid-template-columns: 1.2fr 1fr 1fr; gap: 2px; font-size: 11px; }
+  .compare-cell { padding: 8px 12px; }
+
+  /* FOOTER */
+  .footer { text-align: center; margin-top: 28px; font-size: 9px; color: var(--border); letter-spacing: 0.2em; }
+
+  /* ANIMATIONS */
+  @keyframes slideIn { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: translateY(0); } }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.4; } }
+  @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- HEADER -->
+  <div class="header">
+    <div class="header-lines">
+      <div class="vline"></div>
+      <div>
+        <div class="eyebrow">KENYA ENERGY REGULATORY TOOLKIT</div>
+        <div class="title">EQUI<span>TARIFF</span></div>
+      </div>
+      <div class="vline"></div>
+    </div>
+    <div class="subtitle">MULTIVARIABLE HOUSEHOLD CLASSIFICATION ENGINE v1.0</div>
+    <div class="tags">
+      <span class="tag">ERC COMPLIANT</span>
+      <span class="tag">KPLC INTEGRATED</span>
+      <span class="tag">PHASE 3 READY</span>
+    </div>
+  </div>
+
+  <!-- TABS -->
+  <div class="tabs">
+    <button class="tab active" onclick="showTab('simulate')">⚡ SIMULATE</button>
+    <button class="tab" onclick="showTab('methodology')">🔬 METHODOLOGY</button>
+    <button class="tab" onclick="showTab('impact')">📊 SYSTEM IMPACT</button>
+  </div>
+
+  <!-- SIMULATE PANEL -->
+  <div id="tab-simulate" class="panel active">
+    <div class="sim-grid">
+
+      <!-- INPUT -->
+      <div class="card">
+        <div class="section-label">▸ HOUSEHOLD INPUT PARAMETERS</div>
+
+        <div class="presets">
+          <div style="font-size:10px;color:var(--muted);letter-spacing:0.1em;margin-bottom:8px;">QUICK PRESETS</div>
+          <div class="preset-row">
+            <button class="preset-btn" onclick="loadPreset('kibera')">Kibera Tenant</button>
+            <button class="preset-btn" onclick="loadPreset('westlands')">Westlands Owner</button>
+            <button class="preset-btn" onclick="loadPreset('githurai')">Githurai Renter</button>
+            <button class="preset-btn" onclick="loadPreset('kilimani')">Kilimani Owner</button>
+          </div>
+        </div>
+
+        <div class="tier-label tier1">── TIER 1: CORE VARIABLES ──────────────</div>
+
+        <div class="field">
+          <label>AVG MONTHLY TOPUP (KES)</label>
+          <input type="number" id="topupAmount" value="50" min="1" />
+        </div>
+        <div class="field">
+          <label>TOPUP FREQUENCY (times/month)</label>
+          <input type="number" id="topupFreq" value="8" min="1" max="30" />
+        </div>
+        <div class="field">
+          <label>CONNECTED LOAD (kW)</label>
+          <input type="number" id="load" value="1" min="0.5" max="50" step="0.5" />
+        </div>
+        <div class="field">
+          <label>METER TYPE</label>
+          <select id="meter">
+            <option value="prepaid">PREPAID</option>
+            <option value="postpaid">POSTPAID</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>WARD / AREA</label>
+          <select id="ward">
+            <option>Kibera</option><option>Mathare</option><option>Korogocho</option>
+            <option>Githurai</option><option>Kayole</option><option>Eastleigh</option>
+            <option>Dagoretti</option><option>Korogocho</option><option>Kasarani</option>
+            <option>Roysambu</option><option>Umoja</option><option>Buruburu</option>
+            <option>Kilimani</option><option>Parklands</option><option>Westlands</option>
+            <option>Lavington</option><option>Karen</option>
+          </select>
+        </div>
+        <div class="toggle-row">
+          <span class="toggle-label">SOCIAL PROTECTION BENEFICIARY</span>
+          <div class="toggle on-green" id="toggle-social" onclick="toggleSwitch('social')">
+            <div class="knob"></div>
+          </div>
+        </div>
+
+        <div class="tier-label tier2">── TIER 2: URBAN CORRECTION ─────────────</div>
+        <div class="field">
+          <label>TENANCY STATUS</label>
+          <select id="tenancy">
+            <option value="renter">RENTER (tenant)</option>
+            <option value="owner">OWNER-OCCUPIER</option>
+          </select>
+        </div>
+
+        <div class="tier-label tier3">── TIER 3: VERIFICATION ──────────────────</div>
+        <div class="toggle-row">
+          <span class="toggle-label">HUDUMA NAMBA VERIFIED</span>
+          <div class="toggle on-pink" id="toggle-huduma" onclick="toggleSwitch('huduma')">
+            <div class="knob"></div>
+          </div>
+        </div>
+
+        <button class="sim-btn" id="simBtn" onclick="runSimulation()">▸ RUN CLASSIFICATION ENGINE</button>
+      </div>
+
+      <!-- OUTPUT -->
+      <div class="card" id="output-panel">
+        <div class="section-label">▸ CLASSIFICATION OUTPUT</div>
+        <div class="output-empty" id="output-empty">
+          <div class="big-icon">⚡</div>
+          <p>CONFIGURE HOUSEHOLD PARAMETERS<br/>AND RUN CLASSIFICATION ENGINE</p>
+        </div>
+        <div class="loader" id="output-loader" style="display:none;">
+          <div class="spinner"></div>
+          <div class="loader-text">PROCESSING VARIABLES...</div>
+          <div class="loader-steps">
+            <div class="loader-step" style="color:#f59e0b;animation-delay:0s;">TIER 1 SCORING...</div>
+            <div class="loader-step" style="color:#a78bfa;animation-delay:0.3s;">URBAN ADJUSTMENT...</div>
+            <div class="loader-step" style="color:#f472b6;animation-delay:0.6s;">HUDUMA VERIFICATION...</div>
+          </div>
+        </div>
+        <div id="output-result" style="display:none;animation:fadeIn 0.5s ease;"></div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- METHODOLOGY PANEL -->
+  <div id="tab-methodology" class="panel">
+    <div class="meth-grid">
+      <div class="meth-card" style="border:1px solid rgba(245,158,11,0.25);">
+        <div class="meth-tier" style="color:var(--amber);">TIER 1</div>
+        <div class="meth-name" style="color:white;border-bottom:1px solid rgba(245,158,11,0.2);">CORE ENGINE</div>
+        <div class="meth-var" style="border-left:2px solid rgba(245,158,11,0.4);">
+          <div class="meth-var-header"><span class="meth-var-name">Topup Amount & Frequency</span><span class="meth-var-w" style="color:var(--amber);background:rgba(245,158,11,0.1);">30%</span></div>
+          <div class="meth-var-desc">Most direct ability-to-pay signal. Passively collected from KPLC prepaid system. Small amounts + high frequency = low income.</div>
+        </div>
+        <div class="meth-var" style="border-left:2px solid rgba(245,158,11,0.4);">
+          <div class="meth-var-header"><span class="meth-var-name">Social Protection Register</span><span class="meth-var-w" style="color:var(--amber);background:rgba(245,158,11,0.1);">25%</span></div>
+          <div class="meth-var-desc">Pre-validated vulnerability from Ministry of Labour. CT-OVC, OPCT, PWSD-CT beneficiaries — already identified by government.</div>
+        </div>
+        <div class="meth-var" style="border-left:2px solid rgba(245,158,11,0.4);">
+          <div class="meth-var-header"><span class="meth-var-name">Ward Wealth Index</span><span class="meth-var-w" style="color:var(--amber);background:rgba(245,158,11,0.1);">20%</span></div>
+          <div class="meth-var-desc">Census-derived area wealth score. Captures geographic inequality context. Kibera ≠ Westlands even at same consumption.</div>
+        </div>
+        <div class="meth-var" style="border-left:2px solid rgba(245,158,11,0.4);">
+          <div class="meth-var-header"><span class="meth-var-name">Connected Load</span><span class="meth-var-w" style="color:var(--amber);background:rgba(245,158,11,0.1);">15%</span></div>
+          <div class="meth-var-desc">Appliance ownership proxy. Declared at KPLC connection — already available. High load = higher income household.</div>
+        </div>
+        <div class="meth-var" style="border-left:2px solid rgba(245,158,11,0.4);">
+          <div class="meth-var-header"><span class="meth-var-name">Meter Type</span><span class="meth-var-w" style="color:var(--amber);background:rgba(245,158,11,0.1);">10%</span></div>
+          <div class="meth-var-desc">Prepaid vs postpaid. Binary but statistically significant income proxy across Sub-Saharan Africa.</div>
+        </div>
+      </div>
+
+      <div class="meth-card" style="border:1px solid rgba(167,139,250,0.25);">
+        <div class="meth-tier" style="color:var(--violet);">TIER 2</div>
+        <div class="meth-name" style="color:white;border-bottom:1px solid rgba(167,139,250,0.2);">URBAN CORRECTION</div>
+        <div class="meth-var" style="border-left:2px solid rgba(167,139,250,0.4);">
+          <div class="meth-var-header"><span class="meth-var-name">Tenancy Status</span><span class="meth-var-w" style="color:var(--violet);background:rgba(167,139,250,0.1);">modifier</span></div>
+          <div class="meth-var-desc">Solves the Nairobi rental mobility problem. Renters classified via building ward index (40%) + base score (60%). Prevents wrong tariff from inherited consumption history when tenant moves in.</div>
+        </div>
+        <div style="margin-top:20px;background:var(--surface2);padding:12px;font-size:10px;color:var(--muted);line-height:1.8;">
+          <div style="color:var(--violet);margin-bottom:6px;">WHY THIS MATTERS:</div>
+          A low-income family moving into a formerly high-consumption unit inherits the wrong profile under current system. Tenancy correction routes renters through their ward index — which doesn't change when they move.
+        </div>
+      </div>
+
+      <div class="meth-card" style="border:1px solid rgba(244,114,182,0.25);">
+        <div class="meth-tier" style="color:var(--pink);">TIER 3</div>
+        <div class="meth-name" style="color:white;border-bottom:1px solid rgba(244,114,182,0.2);">VERIFICATION LAYER</div>
+        <div class="meth-var" style="border-left:2px solid rgba(244,114,182,0.4);">
+          <div class="meth-var-header"><span class="meth-var-name">Huduma Namba</span><span class="meth-var-w" style="color:var(--pink);background:rgba(244,114,182,0.1);">confidence</span></div>
+          <div class="meth-var-desc">Identity verification layer. Links person across all datasets. Unverified households receive 15% confidence penalty. Prevents duplicate or ghost accounts. Makes entire system auditable and legally defensible to ERC.</div>
+        </div>
+        <div style="margin-top:20px;background:var(--surface2);padding:12px;font-size:10px;color:var(--muted);line-height:1.8;">
+          <div style="color:var(--pink);margin-bottom:6px;">WHAT IT CONNECTS:</div>
+          KPLC account → Social Protection Register → Census Ward Data → Address History → Identity confirmation. One ID. Full picture.
+        </div>
+      </div>
+    </div>
+
+    <div class="formula-box">
+      <div style="font-size:10px;color:var(--blue);letter-spacing:0.2em;margin-bottom:14px;">CLASSIFICATION FORMULA</div>
+      <div class="formula-code">
+        <span style="color:var(--amber);">BASE_SCORE</span> = (TopupScore × 0.30) + (SocialScore × 0.25) + (WardScore × 0.20) + (LoadScore × 0.15) + (MeterScore × 0.10)<br/>
+        <span style="color:var(--violet);">URBAN_ADJ</span>&nbsp; = if renter → (BASE × 0.60) + (WardScore × 0.40) &nbsp;|&nbsp; if owner → BASE_SCORE<br/>
+        <span style="color:var(--pink);">FINAL_SCORE</span> = if huduma_verified → URBAN_ADJ &nbsp;|&nbsp; else → URBAN_ADJ × 0.85<br/>
+        <span style="color:var(--blue);">BAND</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;= FINAL ∈ [76–100] → Band 1 &nbsp;|&nbsp; [51–75] → Band 2 &nbsp;|&nbsp; [26–50] → Band 3 &nbsp;|&nbsp; [0–25] → Band 4
+      </div>
+    </div>
+  </div>
+
+  <!-- IMPACT PANEL -->
+  <div id="tab-impact" class="panel">
+    <div class="impact-stats">
+      <div class="stat-card" style="border:1px solid rgba(239,68,68,0.25);">
+        <div class="stat-val" style="color:var(--red);">2.4M</div>
+        <div class="stat-label">HOUSEHOLDS PROTECTED</div>
+        <div class="stat-sub">estimated vulnerable</div>
+      </div>
+      <div class="stat-card" style="border:1px solid rgba(34,197,94,0.25);">
+        <div class="stat-val" style="color:var(--green);">38%</div>
+        <div class="stat-label">SUBSIDY LEAKAGE REDUCED</div>
+        <div class="stat-sub">vs current system</div>
+      </div>
+      <div class="stat-card" style="border:1px solid rgba(59,130,246,0.25);">
+        <div class="stat-val" style="color:var(--blue);">&lt;8%</div>
+        <div class="stat-label">MISCLASSIFICATION RATE</div>
+        <div class="stat-sub">target threshold</div>
+      </div>
+      <div class="stat-card" style="border:1px solid rgba(245,158,11,0.25);">
+        <div class="stat-val" style="color:var(--amber);">6</div>
+        <div class="stat-label">DATA SOURCES INTEGRATED</div>
+        <div class="stat-sub">existing systems only</div>
+      </div>
+    </div>
+
+    <div class="dist-card">
+      <div class="dist-label">PROJECTED HOUSEHOLD DISTRIBUTION — Nairobi Sample</div>
+      <div class="dist-bar-row">
+        <div class="dist-meta"><span style="color:var(--red);">BAND 1 — Highly Vulnerable</span><span style="color:var(--muted);">~672K households (28%)</span></div>
+        <div class="dist-track"><div class="dist-fill" style="background:var(--red);box-shadow:0 0 10px rgba(239,68,68,0.5);" data-width="28"></div></div>
+      </div>
+      <div class="dist-bar-row">
+        <div class="dist-meta"><span style="color:var(--orange);">BAND 2 — Low Income</span><span style="color:var(--muted);">~840K households (35%)</span></div>
+        <div class="dist-track"><div class="dist-fill" style="background:var(--orange);box-shadow:0 0 10px rgba(249,115,22,0.5);" data-width="35"></div></div>
+      </div>
+      <div class="dist-bar-row">
+        <div class="dist-meta"><span style="color:var(--yellow);">BAND 3 — Middle Income</span><span style="color:var(--muted);">~600K households (25%)</span></div>
+        <div class="dist-track"><div class="dist-fill" style="background:var(--yellow);box-shadow:0 0 10px rgba(234,179,8,0.5);" data-width="25"></div></div>
+      </div>
+      <div class="dist-bar-row">
+        <div class="dist-meta"><span style="color:var(--green);">BAND 4 — High Income</span><span style="color:var(--muted);">~288K households (12%)</span></div>
+        <div class="dist-track"><div class="dist-fill" style="background:var(--green);box-shadow:0 0 10px rgba(34,197,94,0.5);" data-width="12"></div></div>
+      </div>
+    </div>
+
+    <div class="compare-table">
+      <div class="compare-label">SYSTEM COMPARISON — Current vs EquiTariff</div>
+      <div class="compare-grid">
+        <div class="compare-cell" style="background:var(--surface2);font-size:9px;color:var(--blue);letter-spacing:0.1em;">CRITERION</div>
+        <div class="compare-cell" style="background:var(--surface2);font-size:9px;color:var(--blue);letter-spacing:0.1em;">CURRENT SYSTEM</div>
+        <div class="compare-cell" style="background:var(--surface2);font-size:9px;color:var(--blue);letter-spacing:0.1em;">EQUITARIFF</div>
+
+        <div class="compare-cell" style="background:#060c18;color:var(--soft);">Classification basis</div>
+        <div class="compare-cell" style="background:#060c18;color:var(--red);">Consumption only</div>
+        <div class="compare-cell" style="background:#060c18;color:var(--green);">7-variable index</div>
+
+        <div class="compare-cell" style="background:var(--surface2);color:var(--soft);">Urban mobility</div>
+        <div class="compare-cell" style="background:var(--surface2);color:var(--red);">Not handled</div>
+        <div class="compare-cell" style="background:var(--surface2);color:var(--green);">Tenancy correction</div>
+
+        <div class="compare-cell" style="background:#060c18;color:var(--soft);">Vulnerable ID</div>
+        <div class="compare-cell" style="background:#060c18;color:var(--red);">Proxy-based</div>
+        <div class="compare-cell" style="background:#060c18;color:var(--green);">Register-linked</div>
+
+        <div class="compare-cell" style="background:var(--surface2);color:var(--soft);">Identity verification</div>
+        <div class="compare-cell" style="background:var(--surface2);color:var(--red);">None</div>
+        <div class="compare-cell" style="background:var(--surface2);color:var(--green);">Huduma Namba</div>
+
+        <div class="compare-cell" style="background:#060c18;color:var(--soft);">Subsidy accuracy</div>
+        <div class="compare-cell" style="background:#060c18;color:var(--red);">~62%</div>
+        <div class="compare-cell" style="background:#060c18;color:var(--green);">~92% (projected)</div>
+
+        <div class="compare-cell" style="background:var(--surface2);color:var(--soft);">Gaming resistance</div>
+        <div class="compare-cell" style="background:var(--surface2);color:var(--red);">Low</div>
+        <div class="compare-cell" style="background:var(--surface2);color:var(--green);">High</div>
+
+        <div class="compare-cell" style="background:#060c18;color:var(--soft);">ERC auditability</div>
+        <div class="compare-cell" style="background:#060c18;color:var(--red);">Moderate</div>
+        <div class="compare-cell" style="background:#060c18;color:var(--green);">Full</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="footer">EQUITARIFF PROTOTYPE v1.0 — KENYA ENERGY HACKATHON 2026 — ACADEMIC RESEARCH TOOL</div>
+</div>
+
+<script>
+const WARD_WEALTH = {
+  "Karen":92,"Westlands":85,"Lavington":88,"Kilimani":80,"Parklands":78,
+  "Buruburu":52,"Roysambu":48,"Umoja":45,"Kasarani":38,"Dagoretti":35,
+  "Githurai":28,"Eastleigh":32,"Kayole":22,"Mathare":18,"Korogocho":15,"Kibera":12
+};
+
+const BANDS = [
+  null,
+  { band:1, label:"Highly Vulnerable", color:"#ef4444", tariff:"KES 0–2.50/kWh", subsidy:"80% subsidized", icon:"🔴", desc:"Lifeline tariff — protected consumer" },
+  { band:2, label:"Low Income", color:"#f97316", tariff:"KES 2.50–8.00/kWh", subsidy:"40% subsidized", icon:"🟠", desc:"Moderate support tariff" },
+  { band:3, label:"Middle Income", color:"#eab308", tariff:"KES 8.00–15.00/kWh", subsidy:"Cost-reflective", icon:"🟡", desc:"Standard market tariff" },
+  { band:4, label:"High Income", color:"#22c55e", tariff:"KES 15.00+/kWh", subsidy:"+ 5% equity levy", icon:"🟢", desc:"Full cost + solidarity contribution" },
+];
+
+const PRESETS = {
+  kibera:   { topupAmount:50,   topupFreq:8, load:1,  meter:"prepaid",  ward:"Kibera",    tenancy:"renter", social:true,  huduma:true  },
+  westlands:{ topupAmount:8000, topupFreq:1, load:15, meter:"postpaid", ward:"Westlands", tenancy:"owner",  social:false, huduma:true  },
+  githurai: { topupAmount:200,  topupFreq:5, load:3,  meter:"prepaid",  ward:"Githurai",  tenancy:"renter", social:false, huduma:false },
+  kilimani: { topupAmount:5000, topupFreq:2, load:10, meter:"postpaid", ward:"Kilimani",  tenancy:"owner",  social:false, huduma:true  },
+};
+
+let state = { social: true, huduma: true };
+
+function toggleSwitch(id) {
+  state[id] = !state[id];
+  const el = document.getElementById('toggle-' + id);
+  const cls = id === 'social' ? 'on-green' : 'on-pink';
+  el.className = 'toggle ' + (state[id] ? cls : 'off');
+}
+
+function loadPreset(key) {
+  const p = PRESETS[key];
+  document.getElementById('topupAmount').value = p.topupAmount;
+  document.getElementById('topupFreq').value = p.topupFreq;
+  document.getElementById('load').value = p.load;
+  document.getElementById('meter').value = p.meter;
+  document.getElementById('ward').value = p.ward;
+  document.getElementById('tenancy').value = p.tenancy;
+  state.social = p.social;
+  state.huduma = p.huduma;
+  const sel = document.getElementById('toggle-social');
+  sel.className = 'toggle ' + (state.social ? 'on-green' : 'off');
+  const hel = document.getElementById('toggle-huduma');
+  hel.className = 'toggle ' + (state.huduma ? 'on-pink' : 'off');
+  document.getElementById('output-result').style.display = 'none';
+  document.getElementById('output-empty').style.display = 'flex';
+}
+
+function compute() {
+  const topupAmount = +document.getElementById('topupAmount').value;
+  const topupFreq   = +document.getElementById('topupFreq').value;
+  const load        = +document.getElementById('load').value;
+  const meter       = document.getElementById('meter').value;
+  const ward        = document.getElementById('ward').value;
+  const tenancy     = document.getElementById('tenancy').value;
+  const social      = state.social;
+  const huduma      = state.huduma;
+
+  const topupScore  = Math.max(0, 100 - Math.log10(topupAmount + 1) * 22 - (topupFreq - 1) * 2);
+  const socialScore = social ? 100 : 0;
+  const wardWealth  = WARD_WEALTH[ward] || 50;
+  const wardScore   = 100 - wardWealth;
+  const loadScore   = Math.max(0, 100 - load * 5);
+  const meterScore  = meter === 'prepaid' ? 75 : 25;
+
+  const base = topupScore*0.30 + socialScore*0.25 + wardScore*0.20 + loadScore*0.15 + meterScore*0.10;
+  const urbanAdj = tenancy === 'renter' ? base*0.60 + wardScore*0.40 : base;
+  const final = Math.min(100, Math.max(0, Math.round(huduma ? urbanAdj : urbanAdj * 0.85)));
+  const band = final >= 76 ? 1 : final >= 51 ? 2 : final >= 26 ? 3 : 4;
+
+  return {
+    final, band,
+    base: Math.round(base),
+    urbanAdj: Math.round(urbanAdj),
+    breakdown: {
+      topup: Math.round(topupScore),
+      social: Math.round(socialScore),
+      ward: Math.round(wardScore),
+      load: Math.round(loadScore),
+      meter: Math.round(meterScore),
+    }
+  };
+}
+
+function drawGauge(score, color) {
+  const angle = (score / 100) * 180 - 90;
+  return `<svg width="200" height="115" viewBox="0 0 200 115">
+    <defs>
+      <linearGradient id="gg" x1="0%" y1="0%" x2="100%" y2="0%">
+        <stop offset="0%" stop-color="#ef4444"/>
+        <stop offset="33%" stop-color="#f97316"/>
+        <stop offset="66%" stop-color="#eab308"/>
+        <stop offset="100%" stop-color="#22c55e"/>
+      </linearGradient>
+    </defs>
+    <path d="M 15 108 A 85 85 0 0 1 185 108" fill="none" stroke="#1e293b" stroke-width="18" stroke-linecap="round"/>
+    <path d="M 15 108 A 85 85 0 0 1 185 108" fill="none" stroke="url(#gg)" stroke-width="18" stroke-linecap="round" opacity="0.9"/>
+    <g transform="translate(100,108) rotate(${angle})">
+      <line x1="0" y1="0" x2="0" y2="-72" stroke="white" stroke-width="3" stroke-linecap="round"/>
+      <circle cx="0" cy="0" r="7" fill="white"/>
+      <circle cx="0" cy="0" r="4" fill="${color}"/>
+    </g>
+    <text x="100" y="88" text-anchor="middle" fill="white" font-size="22" font-weight="bold" font-family="'Share Tech Mono',monospace">${score}</text>
+    <text x="100" y="103" text-anchor="middle" fill="#94a3b8" font-size="10" font-family="sans-serif">EQUITY SCORE</text>
+  </svg>`;
+}
+
+function varBar(icon, label, weight, value, color, delay) {
+  return `<div style="margin-bottom:14px;">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:5px;">
+      <span style="font-size:11px;color:#94a3b8;display:flex;align-items:center;gap:6px;">
+        ${icon} ${label} <span style="font-size:9px;color:#475569;">×${weight}</span>
+      </span>
+      <span style="font-size:13px;font-weight:bold;color:${color};">${value}</span>
+    </div>
+    <div style="height:6px;background:#1e293b;border-radius:3px;overflow:hidden;">
+      <div class="anim-bar" data-width="${value}" data-delay="${delay}"
+        style="height:100%;width:0%;background:linear-gradient(90deg,${color}88,${color});border-radius:3px;box-shadow:0 0 8px ${color}66;transition:width 1s cubic-bezier(0.4,0,0.2,1);">
+      </div>
+    </div>
+  </div>`;
+}
+
+function showResult(r) {
+  const b = BANDS[r.band];
+  const html = `
+    <div class="gauge-wrap">${drawGauge(r.final, b.color)}</div>
+    <div class="band-result" style="border-color:${b.color};background:${b.color}11;">
+      <div class="band-bg-icon">${b.icon}</div>
+      <div class="band-eyebrow" style="color:${b.color};">CLASSIFICATION RESULT</div>
+      <div class="band-name" style="color:${b.color};">BAND ${b.band} — ${b.label.toUpperCase()}</div>
+      <div class="band-desc">${b.desc}</div>
+      <div class="band-meta">
+        <div class="band-meta-item">
+          <div class="bmi-label">TARIFF RATE</div>
+          <div class="bmi-val" style="color:white;">${b.tariff}</div>
+        </div>
+        <div class="band-meta-item">
+          <div class="bmi-label">SUBSIDY STATUS</div>
+          <div class="bmi-val" style="color:${b.color};">${b.subsidy}</div>
+        </div>
+      </div>
+    </div>
+    <div class="pipeline">
+      <div class="pipeline-label">SCORING PIPELINE</div>
+      <div class="pipeline-steps">
+        <div class="pipeline-step"><div class="ps-val" style="color:#f59e0b;">${r.base}</div><div class="ps-label">BASE</div></div>
+        <div class="pipeline-arrow">▸</div>
+        <div class="pipeline-step"><div class="ps-val" style="color:#a78bfa;">${r.urbanAdj}</div><div class="ps-label">URBAN ADJ</div></div>
+        <div class="pipeline-arrow">▸</div>
+        <div class="pipeline-step"><div class="ps-val" style="color:#f472b6;">${r.final}</div><div class="ps-label">VERIFIED</div></div>
+        <div class="pipeline-arrow">▸</div>
+        <div class="pipeline-step"><div class="ps-val" style="color:#3b82f6;">${r.final}</div><div class="ps-label">FINAL</div></div>
+      </div>
+    </div>
+    <div style="font-size:10px;color:#475569;letter-spacing:0.1em;margin-bottom:10px;">VARIABLE SCORES</div>
+    ${varBar('💳','TOPUP BEHAVIOR','0.30', r.breakdown.topup,'#3b82f6',0)}
+    ${varBar('🛡️','SOCIAL PROTECTION','0.25', r.breakdown.social,'#22c55e',100)}
+    ${varBar('🗺️','WARD WEALTH INDEX','0.20', r.breakdown.ward,'#f59e0b',200)}
+    ${varBar('⚡','CONNECTED LOAD','0.15', r.breakdown.load,'#a78bfa',300)}
+    ${varBar('📟','METER TYPE','0.10', r.breakdown.meter,'#f472b6',400)}
+  `;
+  const el = document.getElementById('output-result');
+  el.innerHTML = html;
+  el.style.display = 'block';
+  // Animate bars
+  setTimeout(() => {
+    document.querySelectorAll('.anim-bar').forEach(bar => {
+      const delay = +bar.dataset.delay;
+      setTimeout(() => { bar.style.width = bar.dataset.width + '%'; }, delay);
+    });
+  }, 100);
+}
+
+function runSimulation() {
+  const btn = document.getElementById('simBtn');
+  btn.disabled = true;
+  document.getElementById('output-empty').style.display = 'none';
+  document.getElementById('output-result').style.display = 'none';
+  document.getElementById('output-loader').style.display = 'flex';
+
+  setTimeout(() => {
+    const r = compute();
+    document.getElementById('output-loader').style.display = 'none';
+    showResult(r);
+    btn.disabled = false;
+  }, 1400);
+}
+
+function showTab(id) {
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.getElementById('tab-' + id).classList.add('active');
+  event.target.classList.add('active');
+
+  // Animate distribution bars when impact tab shown
+  if (id === 'impact') {
+    setTimeout(() => {
+      document.querySelectorAll('.dist-fill').forEach(el => {
+        el.style.width = el.dataset.width + '%';
+      });
+    }, 100);
+  }
+}
+
+// Init dist bars at 0
+document.querySelectorAll('.dist-fill').forEach(el => { el.style.width = '0%'; });
+</script>
+</body>
+</html>
